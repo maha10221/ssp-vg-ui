@@ -1,0 +1,255 @@
+/* LoginPage.css */
+
+.login-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+}
+
+/* Header */
+.login-header {
+  background-color: var(--bg-dark);
+  border-bottom: 1px solid var(--border-dark);
+  padding: 0 2rem;
+  height: 80px;
+  display: flex;
+  align-items: center;
+}
+
+/* Main Content */
+.login-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 2rem;
+  background: radial-gradient(circle at top, rgba(217, 119, 6, 0.05) 0%, transparent 50%);
+}
+
+.login-card {
+  background: var(--bg-darker);
+  border: 1px solid var(--border-dark);
+  border-radius: 16px;
+  padding: 48px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.login-card-header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.login-card-header h1 {
+  font-size: 32px;
+  font-weight: 700;
+  margin: 0 0 12px 0;
+  letter-spacing: -0.5px;
+}
+
+.login-card-header p {
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Form Styles */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.form-group label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.forgot-link {
+  font-size: 13px;
+  color: var(--teal);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
+}
+
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-muted);
+}
+
+.login-form input[type="email"],
+.login-form input[type="password"],
+.login-form input[type="text"] {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  padding: 12px 44px 12px 44px;
+  color: #fff;
+  font-size: 15px;
+  transition: all 0.2s;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.eye-icon {
+  position: absolute;
+  right: 14px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eye-icon:hover {
+  color: var(--text-main);
+}
+
+.login-form input:focus {
+  border-color: var(--teal);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.1);
+}
+
+/* Checkbox Styles */
+.form-options {
+  margin-top: 4px;
+}
+
+.checkbox-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-muted);
+  position: relative;
+  user-select: none;
+}
+
+.checkbox-container input {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  height: 0;
+  width: 0;
+}
+
+.checkbox-container .checkmark {
+  height: 18px;
+  width: 18px;
+  background-color: transparent;
+  border: 1px solid var(--border-dark);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.checkbox-container:hover input ~ .checkmark {
+  border-color: var(--text-muted);
+}
+
+.checkbox-container input:checked ~ .checkmark {
+  background-color: var(--teal);
+  border-color: var(--teal);
+}
+
+.checkbox-container .checkmark:after {
+  content: "";
+  display: none;
+  width: 5px;
+  height: 10px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin-top: -2px;
+}
+
+.checkbox-container input:checked ~ .checkmark:after {
+  display: block;
+}
+
+.btn-login {
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Card Footer */
+.login-card-footer {
+  margin-top: 32px;
+  text-align: center;
+  border-top: 1px solid var(--border-dark);
+  padding-top: 24px;
+}
+
+.login-card-footer p {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin: 0;
+}
+
+.login-card-footer a {
+  color: var(--teal);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.login-card-footer a:hover {
+  text-decoration: underline;
+}
+
+/* Footer */
+.login-footer {
+  background: var(--bg-darker);
+  padding: 24px 2rem;
+  text-align: center;
+  border-top: 1px solid var(--border-dark);
+}
+
+@media (max-width: 640px) {
+  .login-card {
+    padding: 32px 24px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+  }
+  
+  .login-header .header-actions {
+    display: none;
+  }
+}
