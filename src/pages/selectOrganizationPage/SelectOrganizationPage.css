@@ -3,8 +3,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #f4f7f6;
-  font-family: 'Inter', sans-serif;
+  background-color: var(--canvas);
+  font-family: var(--font-sans);
 }
 
 .select-org-card {
@@ -18,8 +18,8 @@
 }
 
 .select-org-card .logo-box {
-  background-color: #f2a900;
-  color: #0b1e42;
+  background-color: var(--gold-bright);
+  color: var(--color-navy-900);
   font-weight: bold;
   font-size: 24px;
   width: 60px;
@@ -32,7 +32,7 @@
 }
 
 .select-org-card h2 {
-  color: #0b1e42;
+  color: var(--color-navy-900);
   margin-bottom: 10px;
   font-size: 24px;
 }
@@ -74,13 +74,13 @@
 }
 
 .select-org-form select:focus {
-  border-color: #0b1e42;
+  border-color: var(--color-navy-900);
 }
 
 .select-org-form .btn-primary {
   width: 100%;
   padding: 14px;
-  background-color: #0b1e42;
+  background-color: var(--color-navy-900);
   color: white;
   border: none;
   border-radius: 6px;

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Eye, EyeOff, Map, Layers, History, Wallet, Settings, Bell, Search, Check, LogOut, MoreVertical, HelpCircle, KeyRound, Sun, Menu, X, Lock, Download, Upload, Tag, Smartphone, Apple, FileCode, Monitor, Terminal, Cpu } from 'lucide-react';
+import { LayoutDashboard, Eye, EyeOff, Map, Layers, History, Wallet, Settings, Bell, Search, Check, LogOut, MoreVertical, HelpCircle, KeyRound, Sun, Menu, X, Lock, Download, Upload, Tag, FileCode, Smartphone, Apple, Monitor, Terminal, Cpu } from 'lucide-react';
 import { changePassword } from '../../services/api';
 import { ONBOARDING_BASE } from '../../config';
 import Swal from 'sweetalert2';
@@ -44,6 +44,7 @@ const OnboardingJourneyPage = () => {
   const [softwareData, setSoftwareData] = useState(null);
   const [selectedPlatform, setSelectedPlatform] = useState(null);
   const [isLoadingSoftwares, setIsLoadingSoftwares] = useState(false);
+  const [showSdkModal, setShowSdkModal] = useState(false);
 
   const handleNewPasswordChange = (val) => {
     setPasswords({ ...passwords, next: val });
@@ -91,9 +92,32 @@ const OnboardingJourneyPage = () => {
 
   const getStatusDate = (statusNum) => {
     const history = establishmentDetails?.statusHistory || [];
+    // Try to find exact match
     const entry = history.find(h => h.statusNumber === statusNum);
-    if (!entry?.changedAt) return null;
-    return new Date(entry.changedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (entry?.changedAt) {
+      return new Date(entry.changedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    // Fallback: If the step is completed but history is missing, use the latest history date
+    if (history.length > 0) {
+      const latest = [...history].sort((a, b) => b.statusNumber - a.statusNumber)[0];
+      if (latest && latest.changedAt) {
+        return new Date(latest.changedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+    }
+
+    return null;
+  };
+
+  const getGoLiveDate = () => {
+    const history = establishmentDetails?.statusHistory || [];
+    const entry = history.find(h => h.statusNumber === 2 || h.status === 'APPROVED');
+    if (entry?.changedAt) {
+      const d = new Date(entry.changedAt);
+      d.setDate(d.getDate() + 90);
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    return 'Pending';
   };
 
   const calculateActiveStep = (details) => {
@@ -133,23 +157,67 @@ const OnboardingJourneyPage = () => {
     return activeStep - 1;
   }, [activeStep]);
 
-  const steps = useMemo(() => [
-    { id: 1, label: 'Submitted', date: trackerStep >= 1 ? getStatusDate(1) : null, subtext: trackerStep + 1 === 1 ? 'In progress' : null, status: 'SUBMITTED' },
-    { id: 2, label: 'In Progress', date: trackerStep >= 2 ? getStatusDate(2) : null, subtext: trackerStep + 1 === 2 ? 'In progress' : null, status: 'IN_PROGRESS' },
-    {
-      id: 3,
-      label: 'Pending Signing NDA',
-      date: trackerStep >= 3 ? getStatusDate(3) : null,
-      subtext: establishmentDetails?.currentStatus === 'NDA_SIGNING_REJECTED' ? 'REJECTED - REUPLOAD' :
-        establishmentDetails?.currentStatus === 'NDA_SUBMITTED' ? 'WAITING FOR ADMIN RESULT' :
-          hasDownloadedNDA ? 'WAITING FOR UPLOAD' : 'WAITING FOR DOWNLOAD',
-      status: 'PENDING_SIGNING_NDA'
-    },
-    { id: 4, label: 'Under Development', date: trackerStep >= 4 ? getStatusDate(4) : null, subtext: trackerStep + 1 === 4 ? 'In progress' : null, status: 'UNDER_DEVELOPMENT' },
-    { id: 5, label: 'Testing In progress', date: trackerStep >= 5 ? getStatusDate(5) : null, subtext: trackerStep + 1 === 5 ? 'In progress' : null, status: 'TESTING_IN_PROGRESS' },
-    { id: 6, label: 'Ready for Production', date: trackerStep >= 6 ? getStatusDate(6) : null, subtext: trackerStep + 1 === 6 ? 'In progress' : null, status: 'READY_FOR_PRODUCTION' },
-    { id: 7, label: 'Completed', date: trackerStep >= 7 ? getStatusDate(7) : null, subtext: trackerStep + 1 === 7 ? 'In progress' : null, status: 'COMPLETED' },
-  ], [trackerStep, establishmentDetails?.statusHistory, establishmentDetails?.currentStatus, hasDownloadedNDA]);
+  const tracks = useMemo(() => {
+    const isStage1Done = trackerStep >= 2;
+    const isStage2Done = trackerStep >= 3;
+    const isStage3Done = trackerStep >= 7;
+
+    return [
+      {
+        id: '01',
+        title: 'INITIAL REQUEST',
+        steps: [
+          { id: 1, label: 'Submitted', date: trackerStep >= 1 ? getStatusDate(1) : null, status: (isStage1Done || trackerStep >= 1) ? 'done' : (trackerStep + 1 === 1 ? 'active' : 'pending') },
+          { id: 2, label: 'Under Review', date: trackerStep >= 2 ? getStatusDate(2) : null, status: (isStage1Done || trackerStep >= 2) ? 'done' : (trackerStep + 1 === 2 ? 'active' : 'pending') },
+          { id: 3, label: 'Approved', date: trackerStep >= 2 ? getStatusDate(2) : null, status: isStage1Done ? 'done' : (trackerStep + 1 === 2 ? 'active' : 'pending') },
+        ]
+      },
+      {
+        id: '02',
+        title: 'LEGAL & CONTRACTS',
+        steps: [
+          { id: 4, label: 'NDA Generated', date: trackerStep >= 2 ? getStatusDate(2) : null, status: (isStage2Done || trackerStep >= 2) ? 'done' : 'pending' },
+          { id: 5, label: 'NDA Download', status: (isStage2Done || hasDownloadedNDA || establishmentDetails?.currentStatus === 'NDA_SUBMITTED' || trackerStep > 3) ? 'done' : (trackerStep === 2 ? 'active' : 'pending'), action: isStage2Done ? null : 'Download', date: (isStage2Done || hasDownloadedNDA || establishmentDetails?.currentStatus === 'NDA_SUBMITTED' || trackerStep > 3) ? getStatusDate(3) : null },
+          { id: 6, label: 'Upload Signed NDA', status: (isStage2Done || establishmentDetails?.currentStatus === 'NDA_SUBMITTED' || trackerStep > 3) ? 'done' : (hasDownloadedNDA && trackerStep === 2) ? 'active' : 'pending', action: (isStage2Done || establishmentDetails?.currentStatus === 'NDA_SUBMITTED') ? null : 'Upload', date: (isStage2Done || establishmentDetails?.currentStatus === 'NDA_SUBMITTED' || trackerStep > 3) ? getStatusDate(3) : null },
+          { id: 7, label: 'NDA Submitted for Review', status: establishmentDetails?.currentStatus === 'NDA_SIGNING_REJECTED' ? 'rejected' : (isStage2Done || trackerStep >= 3) ? 'done' : (establishmentDetails?.currentStatus === 'NDA_SUBMITTED') ? 'active' : 'pending', date: (isStage2Done || trackerStep >= 3) ? getStatusDate(3) : null },
+          { id: 8, label: 'Approved', date: trackerStep >= 3 ? getStatusDate(3) : null, status: isStage2Done ? 'done' : 'pending' },
+        ]
+      },
+      {
+        id: '03',
+        title: 'SOFTWARE & INTEGRATION TOOLS', 
+        steps: [
+          { id: 9, label: 'Download SDK Files', date: trackerStep >= 4 ? getStatusDate(4) : null, status: (isStage3Done || trackerStep >= 4) ? 'done' : (trackerStep + 1 === 4 ? 'active' : 'pending'), action: 'Download' },
+          { id: 10, label: 'Request Test Cards', status: (isStage3Done || trackerStep >= 5) ? 'done' : (trackerStep + 1 === 5 ? 'active' : 'pending'), action: 'Request EID Cards', desc: trackerStep < 4 ? 'Awaiting SDK download' : '', date: (isStage3Done || trackerStep >= 5) ? getStatusDate(5) : null },
+          { id: 11, label: 'Test Cards Generated', status: (isStage3Done || trackerStep >= 5) ? 'done' : 'pending', desc: trackerStep < 4 ? 'Awaiting request' : '', date: (isStage3Done || trackerStep >= 5) ? getStatusDate(5) : null },
+          { id: 12, label: 'Submit Test Cases', status: (isStage3Done || trackerStep >= 6) ? 'done' : (trackerStep + 1 === 6 ? 'active' : 'pending'), desc: trackerStep < 5 ? 'Awaiting test cards' : '', date: (isStage3Done || trackerStep >= 6) ? getStatusDate(6) : null },
+          { id: 13, label: 'Test Cases Approval', status: isStage3Done ? 'done' : (trackerStep + 1 === 7 ? 'active' : 'pending'), desc: trackerStep < 6 ? 'Awaiting submission' : '', date: isStage3Done ? getStatusDate(7) : null },
+        ]
+      },
+      {
+        id: '04',
+        title: 'OPERATIONAL READINESS',
+        steps: [
+          { id: 14, label: 'Request for Production Deployment', status: trackerStep >= 7 ? 'done' : 'pending', desc: trackerStep < 7 ? 'Awaiting test cases approval' : '', date: trackerStep >= 7 ? getStatusDate(7) : null },
+          { id: 15, label: 'Service Fees Payment', status: 'pending', desc: trackerStep < 7 ? 'Awaiting deployment request' : '' },
+          { id: 16, label: 'Completed', status: 'pending', desc: trackerStep < 7 ? 'Awaiting service fees payment' : '' },
+        ]
+      }
+    ];
+
+  }, [trackerStep, establishmentDetails?.statusHistory, establishmentDetails?.currentStatus, hasDownloadedNDA, getStatusDate]);
+
+
+  const stats = useMemo(() => {
+    const allSteps = tracks.flatMap(t => t.steps);
+    const total = allSteps.length;
+    const done = allSteps.filter(s => s.status === 'done').length;
+    const active = allSteps.filter(s => s.status === 'active').length;
+    const pending = total - done - active;
+    const percent = Math.round((done / total) * 100);
+
+    return { total, done, active, pending, percent };
+  }, [tracks]);
 
   const fetchStatus = async () => {
     const ouid = establishmentDetails?.ouid || sessionStorage.getItem('selectedOrgOuid');
@@ -212,9 +280,10 @@ const OnboardingJourneyPage = () => {
     }
   };
 
+
   useEffect(() => {
     fetchStatus();
-    const interval = setInterval(fetchStatus, 60000);
+    const interval = setInterval(fetchStatus, 8000);
     return () => clearInterval(interval);
   }, [establishmentDetails?.ouid]);
 
@@ -223,6 +292,7 @@ const OnboardingJourneyPage = () => {
       fetchSoftwares();
     }
   }, [activeStep]);
+
 
   useEffect(() => {
     if (!showChangePasswordModal) {
@@ -563,6 +633,7 @@ const OnboardingJourneyPage = () => {
   };
 
 
+
   return (
     <div className="onboarding-container font-sans text-slate-900">
       {/* Sidebar Overlay for Mobile */}
@@ -602,7 +673,7 @@ const OnboardingJourneyPage = () => {
               <Map size={18} className="mr-3 text-[#38BDF8]" />
               Dashboard
               <span className="ml-auto text-[10px] bg-[#38BDF8]/10 text-[#38BDF8] px-1.5 py-0.5 rounded">
-                {Math.round((trackerStep / 7) * 100)}%
+                {stats.percent}%
               </span>
             </button>
           </div>
@@ -685,92 +756,112 @@ const OnboardingJourneyPage = () => {
         </header>
 
         <div className="page-content-wrapper animate-in">
-          <div className="page-header-section">
+          <div className="page-header page-header-section">
             <span className="text-uppercase-label">ONBOARDING</span>
-            <h1 className="text-[22px] font-bold text-slate-900 mt-1 mb-0.5 tracking-tight font-outfit">Onboarding Journey</h1>
-            <p className="text-[12px] text-slate-500 font-medium">Legal onboarding track — must complete before you go live in production.</p>
+            <h1 className="text-[22px] font-bold text-slate-900 mt-1 mb-0.5 tracking-tight">Onboarding Journey</h1>
+            <p className="ph-sub"> Legal onboarding track — must complete before you go live in production.</p>
+          </div>
+          {/* OVERALL COMPLETION CARD */}
+          <div className="overall-completion-card">
+            <div className="completion-info">
+              <span className="completion-label">OVERALL COMPLETION</span>
+              <h2 className="completion-value">{stats.percent}%</h2>
+            </div>
+
+            <div className="completion-progress-section flex-1">
+              <div className="flex justify-end mb-2">
+                <div className="completion-pills">
+                  <div className="status-pill pill-done">{stats.done} of {stats.total} steps done</div>
+                  <div className="status-pill pill-progress">{stats.active} in progress</div>
+                  <div className="status-pill pill-pending">{stats.pending} not started</div>
+                </div>
+              </div>
+              <div className="progress-bar-container w-full">
+                <div className="progress-bar-fill" style={{ width: `${stats.percent}%`, backgroundColor: '#10b981' }} />
+              </div>
+              <div className="completion-footer">
+                <span>Started {getStatusDate(2) || 'Pending'}</span>
+                <span className="text-slate-300">•</span>
+                <span>target go-live {getGoLiveDate()}</span>
+              </div>
+            </div>
           </div>
 
           {/* TRACK PROGRESSION CARD */}
           <div className="journey-card">
-            <div className="px-5 pt-4 pb-3 border-b border-slate-200">
-              <h3 className="text-[15px] font-semibold text-slate-800 leading-none">
-                Track progression
-              </h3>
-              <p className="text-[12px] text-slate-500 mt-1">
-                Each step unlocks the next
-              </p>
+            <div className="card-header">
+              <h3 className="text-[14px] font-bold text-slate-900">Track progression</h3>
+              <p className="text-[12px] text-slate-500 mt-0.5">Each step unlocks the next</p>
             </div>
+            <div className="p-8">
+              {tracks.map((track) => (
+                <div key={track.id} className="track-section">
+                  <div className="track-header">
+                    <h4 className="track-title">{track.id} / {track.title}</h4>
+                    <span className="track-count">
+                      {track.steps.filter(s => s.status === 'done').length} of {track.steps.length} done
+                    </span>
+                  </div>
 
-            <div className="px-5 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-slate-100 gap-3 sm:gap-0">
-              <div className="flex items-center gap-3">
-                <span className="bg-slate-100 text-slate-500 text-[9px] font-bold font-mono px-2 py-[3.5px] rounded-[3px] tracking-[0.18em] uppercase shrink-0">TRACK 01</span>
-                <span className="text-[13px] font-bold text-slate-900 tracking-tight">
-                  {establishmentDetails?.establishmentNo || 'Request Number'}
-                </span>
-              </div>
-              <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">{trackerStep}/7 steps</span>
-                  <div className="w-[80px] sm:w-[100px] progress-bar-container">
-                    <div className="progress-bar-fill" style={{ width: `${(trackerStep / 7) * 100}%` }} />
+                  <div className="timeline-container">
+                    <div className="timeline-line"></div>
+                    {track.steps.map((step, idx) => (
+                      <div key={idx} className="timeline-step">
+                        <div className={`step-marker ${step.status}`}>
+                          {step.status === 'done' && <Check size={13} strokeWidth={4} color="#ffffffff" />}
+                          {step.status === 'rejected' && <X size={13} strokeWidth={4} color="#ef4444" />}
+                        </div>
+                        <div className="step-content">
+                          <span className={`step-title ${step.status === 'pending' ? 'text-slate-400' : step.status === 'rejected' ? 'text-red-500' : 'text-slate-900'}`}>
+                            {step.label}
+                          </span>
+                          {step.date && <span className="step-desc">Completed {step.date}</span>}
+                          {step.status === 'active' && <span className="step-desc text-amber-500">In progress {step.desc && `· ${step.desc}`}</span>}
+                          {step.status === 'rejected' && <span className="step-desc text-red-500">Rejected {step.desc && `· ${step.desc}`}</span>}
+                          {step.status === 'pending' && <span className="step-desc">Not started {step.desc && `· ${step.desc}`}</span>}
+                        </div>
+
+                        {step.action && (
+                          <div className="step-action">
+                            {step.label === 'NDA Download' ? (
+                              <button onClick={handleDownloadNDA} className="btn-action">
+                                <Download size={14} /> Download
+                              </button>
+                            ) : step.label === 'Upload Signed NDA' ? (
+                              <button onClick={() => document.getElementById('nda-file-input').click()} className="btn-action">
+                                <Upload size={14} /> Upload
+                              </button>
+                            ) : step.label === 'Download SDK Files' ? (
+                              <button onClick={() => setShowSdkModal(true)} className="btn-action">
+                                <Download size={14} /> Download
+                              </button>
+                            ) : step.label === 'Request Test Cards' ? (
+                              <button className="btn-action btn-primary-action" onClick={() => { }}>
+                                Request EID Cards <span className="ml-1">›</span>
+                              </button>
+                            ) : (
+                              <button className="btn-action" onClick={() => { }}>
+                                {step.action}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
-              </div>
-            </div>
-
-            <div className="px-1 py-6 overflow-x-auto scrollbar-hide">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', minWidth: '800px' }}>
-                {steps.map((step, index) => {
-                  const isCompleted = step.id <= trackerStep;
-                  const isActive = step.id === trackerStep + 1;
-                  const isLast = index === steps.length - 1;
-
-                  return (
-                    <div key={step.id} style={{ position: 'relative', paddingTop: '32px' }}>
-                      {!isLast && (
-                        <div style={{
-                          position: 'absolute',
-                          top: '23px',
-                          left: 'calc(50% + 14.5px)',
-                          right: 'calc(-50% + 14.5px)',
-                          height: '2.5px',
-                          background: isCompleted ? '#C8A44C' : '#E2E8F0',
-                          zIndex: 0,
-                        }} />
-                      )}
-                      <div style={{
-                        position: 'absolute',
-                        top: '13px',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        width: isActive ? '26px' : '22px',
-                        height: isActive ? '26px' : '22px',
-                        borderRadius: '50%',
-                        background: isCompleted ? '#C8A44C' : isActive ? '#0B1F3A' : '#fff',
-                        border: isCompleted ? '2px solid #C8A44C' : isActive ? '2px solid #0B1F3A' : '1.5px solid #CBD5E1',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1,
-                      }}>
-                        {isCompleted ? <Check size={11} strokeWidth={3} color="#fff" /> : <span style={{ fontSize: '11px', fontWeight: 600, color: isActive ? '#fff' : '#94A3B8' }}>{step.id}</span>}
-                      </div>
-                      <div style={{ textAlign: 'center', padding: '0 2px' }}>
-                        <span style={{ display: 'block', fontSize: '11px', fontWeight: isActive ? 700 : isCompleted ? 600 : 500, color: isActive || isCompleted ? '#1E293B' : '#94A3B8', lineHeight: 3.2 }}>
-                          {step.label}
-                        </span>
-                        {isCompleted && step.date && <span style={{ display: 'block', fontSize: '10px', color: '#94A3B8' }}>{step.date}</span>}
-                        {isActive && step.subtext && <span style={{ display: 'block', fontSize: '10px', color: '#64748B' }}>{step.subtext}</span>}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              ))}
             </div>
           </div>
+          <input
+            id="nda-file-input"
+            type="file"
+            className="hidden"
+            accept=".pdf,.jpg,.jpeg,.png"
+            onChange={handleUploadNDA}
+          />
 
-          <div className="bottom-grid">
+          <div className="bottom-grid mt-8">
             <div className="instructions-card">
               <div className="inner-card-wrapper">
                 <div className="flex justify-between items-center mb-6">
@@ -798,33 +889,23 @@ const OnboardingJourneyPage = () => {
                 {/* ACTION BUTTONS */}
                 {(activeStep === 2 || activeStep === 3) && establishmentDetails?.currentStatus !== 'NDA_SUBMITTED' && (
                   <div className="mt-6 pt-6 border-t border-slate-100 flex flex-wrap gap-3">
-                    {/* Only show download if NOT yet downloaded OR if rejected */}
                     {(!hasDownloadedNDA || establishmentDetails?.currentStatus === 'NDA_SIGNING_REJECTED') && (
                       <button
                         onClick={handleDownloadNDA}
-                        className="h-10 px-5 bg-[#0B1F3A] text-white rounded-lg text-[13px] font-bold flex items-center gap-2 hover:bg-[#152e52] transition-all shadow-lg shadow-blue-900/10 active:scale-95"
+                        className="btn-action btn-primary-action h-10 px-5"
                       >
                         <Download size={16} /> Download Pre-filled NDA
                       </button>
                     )}
 
-                    {/* Show upload if downloaded OR if rejected */}
                     {(hasDownloadedNDA || establishmentDetails?.currentStatus === 'NDA_SIGNING_REJECTED') && (
                       <button
                         onClick={() => document.getElementById('nda-file-input').click()}
-                        className="h-10 px-5 bg-white border-2 border-slate-200 text-slate-700 rounded-lg text-[13px] font-bold flex items-center gap-2 hover:border-[#c5a04d] hover:text-[#c5a04d] transition-all active:scale-95"
+                        className="btn-action h-10 px-5"
                       >
                         <Upload size={16} /> {establishmentDetails?.currentStatus === 'NDA_SIGNING_REJECTED' ? 'Re-upload Signed NDA' : 'Upload Signed NDA'}
                       </button>
                     )}
-
-                    <input
-                      id="nda-file-input"
-                      type="file"
-                      className="hidden"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={handleUploadNDA}
-                    />
                   </div>
                 )}
               </div>
@@ -870,51 +951,28 @@ const OnboardingJourneyPage = () => {
                     );
                   })
                 ) : (
-                  [{ time: 'Today', title: 'Application Submitted', date: new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) },
-                  { time: 'Today', title: 'Registration Verified', date: new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) }].map((act, i) => (
-                    <div key={i} className="activity-item group">
-                      <span className="text-[11px] font-bold text-slate-300 min-w-[45px] pt-1 font-mono group-hover:text-gold-500 transition-colors">{act.time}</span>
-                      <div className="flex flex-col">
-                        <span className="text-[13px] font-bold text-slate-800 leading-tight">{act.title}</span>
-                        <span className="text-[11px] text-slate-400 font-medium">{act.date}</span>
-                      </div>
-                    </div>
-                  ))
+                  <div className="py-4 text-center text-slate-400 text-[12px]">No recent activity</div>
                 )}
               </div>
             </div>
 
-            {/* DOCUMENTS SECTION - NEW */}
+            {/* DOCUMENTS SECTION */}
             {(establishmentDetails?.documents || []).length > 0 && (
-              <div className="journey-card mt-6 lg:col-span-2">
+              <div className="journey-card lg:col-span-2">
                 <div className="px-5 pt-4 pb-3 border-b border-slate-200">
-                  <h3 className="text-[15px] font-semibold text-slate-800 leading-none">
-                    Tracking Documents
-                  </h3>
-                  <p className="text-[12px] text-slate-500 mt-1">
-                    Files uploaded and their current status
-                  </p>
+                  <h3 className="text-[15px] font-semibold text-slate-800 leading-none">Tracking Documents</h3>
                 </div>
                 <div className="p-0">
                   {establishmentDetails.documents.map((doc, idx) => (
-                    <div key={idx} className="flex items-center justify-between px-5 py-4 border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors">
+                    <div key={idx} className="flex items-center justify-between px-5 py-4 border-b border-slate-50 last:border-0">
                       <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400">
-                          <FileCode size={20} />
-                        </div>
+                        <FileCode size={20} className="text-slate-400" />
                         <div>
                           <p className="text-[13px] font-bold text-slate-800 leading-tight">{doc.fileName}</p>
-                          <p className="text-[11px] text-slate-400 font-medium mt-0.5">{doc.documentType}</p>
+                          <p className="text-[11px] text-slate-400 font-medium">{doc.documentType}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${doc.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-600' :
-                          doc.status === 'REJECTED' ? 'bg-red-50 text-red-600' :
-                            'bg-amber-50 text-amber-600'
-                          }`}>
-                          {doc.status}
-                        </span>
-                      </div>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${doc.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>{doc.status}</span>
                     </div>
                   ))}
                 </div>
@@ -922,146 +980,8 @@ const OnboardingJourneyPage = () => {
             )}
           </div>
 
-          {/* SOFTWARE CATALOG SECTION - UNLOCKS AT UNDER DEVELOPMENT (Step 4+) */}
-          {activeStep >= 4 && (
-            <div className="mt-8 animate-in fade-in slide-in-from-bottom-6 duration-700">
-              <div className="flex items-center gap-3 mb-5 px-1">
-                <div className="w-10 h-10 bg-[#0B1F3A] rounded-xl flex items-center justify-center text-white shadow-lg shadow-[#0B1F3A]/10">
-                  <Layers size={20} />
-                </div>
-                <div>
-                  <h2 className="text-[18px] font-bold text-slate-900 tracking-tight">Software & Integration Tools</h2>
-                  <p className="text-[12px] text-slate-500 font-medium">Download the latest SDKs and licenses to begin your integration.</p>
-                </div>
-              </div>
-
-              <div className="bg-white border border-slate-200 rounded-[24px] shadow-sm overflow-hidden mb-12">
-                {/* Platform Tabs */}
-                <div className="p-4 border-b border-slate-100 bg-slate-50/30 flex items-center gap-3 overflow-x-auto scrollbar-hide">
-                  {(softwareData || []).map((platform) => {
-                    const isSelected = selectedPlatform?.platformName === platform.platformName;
-                    const PlatformIcon = platform.platformName.toLowerCase().includes('ios') ? Apple :
-                      platform.platformName.toLowerCase().includes('android') ? Smartphone :
-                        platform.platformName.toLowerCase().includes('java') ? FileCode :
-                          platform.platformName.toLowerCase().includes('window') ? Monitor :
-                            platform.platformName.toLowerCase().includes('mac') ? Apple :
-                              platform.platformName.toLowerCase().includes('linux') ? Terminal : Cpu;
-
-                    return (
-                      <button
-                        key={platform.platformName}
-                        onClick={() => setSelectedPlatform(platform)}
-                        className={`flex items-center gap-2.5 px-6 py-2.5 rounded-xl text-[13px] font-bold transition-all whitespace-nowrap ${isSelected ? 'bg-white text-slate-900 shadow-md ring-1 ring-slate-200' : 'bg-transparent text-slate-500 hover:text-slate-700'}`}
-                      >
-                        <PlatformIcon size={16} strokeWidth={isSelected ? 2.5 : 2} className={isSelected ? 'text-slate-900' : 'text-slate-400'} />
-                        {platform.platformName}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {selectedPlatform ? (
-                  <div className="p-6 sm:p-8">
-                    {/* Summary Cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-12">
-                      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between group hover:border-indigo-200 transition-all">
-                        <div>
-                          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.15em] mb-1">Total Versions</p>
-                          <p className="text-[28px] font-black text-slate-800">{selectedPlatform.platformStats.totalVersions}</p>
-                        </div>
-                        <div className="w-12 h-12 bg-indigo-50 text-indigo-500 rounded-xl flex items-center justify-center group-hover:bg-indigo-500 group-hover:text-white transition-all">
-                          <Layers size={22} />
-                        </div>
-                      </div>
-
-                      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between group hover:border-emerald-200 transition-all">
-                        <div>
-                          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.15em] mb-1">Total Downloads</p>
-                          <p className="text-[28px] font-black text-slate-800">{selectedPlatform.platformStats.totalDownloads}</p>
-                        </div>
-                        <div className="w-12 h-12 bg-emerald-50 text-emerald-500 rounded-xl flex items-center justify-center group-hover:bg-emerald-500 group-hover:text-white transition-all">
-                          <Download size={22} />
-                        </div>
-                      </div>
-
-                      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between group hover:border-blue-200 transition-all">
-                        <div>
-                          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.15em] mb-1">Latest Version</p>
-                          <p className="text-[28px] font-black text-slate-800">{selectedPlatform.platformStats.latestVersion}</p>
-                        </div>
-                        <div className="w-12 h-12 bg-blue-50 text-blue-500 rounded-xl flex items-center justify-center group-hover:bg-blue-500 group-hover:text-white transition-all">
-                          <Tag size={22} />
-                        </div>
-                      </div>
-                    </div>
-
-                    <h3 className="text-[18px] font-bold text-slate-900 mb-6 flex items-center gap-2">
-                      Latest Versions
-                    </h3>
-
-                    <div className="space-y-6">
-                      {selectedPlatform.versions.map((ver) => (
-                        <div key={ver.id} className="bg-white border border-slate-100 rounded-2xl overflow-hidden hover:border-slate-200 transition-all shadow-sm">
-                          <div className="p-5 sm:p-6">
-                            <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-                              <div className="flex items-center gap-3">
-                                <span className="text-[20px] font-black text-slate-900 tracking-tight">{ver.version}</span>
-                                <span className="bg-emerald-50 text-emerald-600 text-[10px] font-black px-2.5 py-1 rounded-md uppercase tracking-wide border border-emerald-100">
-                                  {ver.status || 'STABLE'}
-                                </span>
-                                {/* Dynamic Tags from API */}
-                                {ver.versionTags?.map(t => (
-                                  <span key={t.tag.id} className="text-[10px] font-black px-2.5 py-1 rounded-md uppercase tracking-wide border" style={{ backgroundColor: t.tag.color + '20', color: t.tag.color, borderColor: t.tag.color + '40' }}>
-                                    {t.tag.name}
-                                  </span>
-                                ))}
-                              </div>
-                              <div className="flex items-center gap-4">
-                                <div className="text-right">
-                                  <p className="text-[12px] font-bold text-slate-400">Released: <span className="text-slate-800 ml-1">{new Date(ver.releaseDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span></p>
-                                </div>
-                                <button
-                                  onClick={() => handleDownloadSoftware(ver, selectedPlatform.platformName)}
-                                  className="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center hover:bg-indigo-600 hover:text-white transition-all active:scale-90"
-                                >
-                                  <Download size={18} strokeWidth={2.5} />
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-6 text-[11px] font-bold text-slate-400 mb-5">
-                              <div className="flex items-center gap-1.5">
-                                <span>Downloads:</span>
-                                <span className="text-slate-700">{ver.downloadCount}</span>
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                <span>Size:</span>
-                                <span className="text-slate-700">{(ver.fileSize / (1024 * 1024)).toFixed(1)} MB</span>
-                              </div>
-                            </div>
-
-                            <div className="bg-slate-50/50 border border-slate-100 rounded-xl p-4">
-                              <p className="text-[13px] text-slate-600 font-medium leading-relaxed">
-                                {ver.releaseNotes?.[0]?.content || 'New build with performance improvements and security patches.'}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-32 flex flex-col items-center justify-center text-center">
-                    <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4 animate-pulse">
-                      <Layers size={32} className="text-slate-200" />
-                    </div>
-                    <p className="text-slate-400 font-bold tracking-tight">Fetching available platforms...</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
+
       </main>
 
       {/* Change Password Modal */}
@@ -1138,6 +1058,94 @@ const OnboardingJourneyPage = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* SDK Download Modal */}
+      {showSdkModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-md" onClick={() => setShowSdkModal(false)}></div>
+          <div className="relative bg-white w-full max-w-[700px] rounded-[24px] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[85vh]">
+            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-white">
+              <div>
+                <h2 className="text-[18px] font-bold text-slate-900">Download SDK Files</h2>
+                <p className="text-[12px] text-slate-500 mt-0.5">Select a category to download its SDK</p>
+              </div>
+              <button onClick={() => setShowSdkModal(false)} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="flex flex-1 overflow-hidden min-h-[400px]">
+              {/* Sidebar Tabs */}
+              <div className="w-[220px] bg-slate-50/50 border-r border-slate-100 p-3 overflow-y-auto">
+                {isLoadingSoftwares ? (
+                  <div className="text-[12px] text-slate-500 p-3 text-center">Loading categories...</div>
+                ) : softwareData && softwareData.length > 0 ? (
+                  softwareData.map((platform) => (
+                    <button
+                      key={platform.id}
+                      onClick={() => setSelectedPlatform(platform)}
+                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-semibold transition-all mb-1.5 ${selectedPlatform?.id === platform.id ? 'bg-white text-[#38BDF8] shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900'}`}
+                    >
+                      <Layers size={16} className={selectedPlatform?.id === platform.id ? 'text-[#38BDF8]' : 'text-slate-400'} />
+                      <span className="truncate">{platform.name || platform.platformName || platform.title || 'Category'}</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="text-[13px] font-medium text-slate-500 p-6 text-center">No categories available</div>
+                )}
+              </div>
+
+              {/* Content Area */}
+              <div className="flex-1 p-6 overflow-y-auto bg-white">
+                {selectedPlatform ? (
+                  <div>
+                    <h3 className="text-[16px] font-bold text-slate-800 mb-5">{selectedPlatform.name || selectedPlatform.platformName || selectedPlatform.title || ''} Versions</h3>
+                    {(selectedPlatform.softwares || selectedPlatform.versions || selectedPlatform.platformVersions) && (selectedPlatform.softwares || selectedPlatform.versions || selectedPlatform.platformVersions).length > 0 ? (
+                      <div className="space-y-3">
+                        {(selectedPlatform.softwares || selectedPlatform.versions || selectedPlatform.platformVersions).map((ver, idx) => (
+                          <div key={ver.id || idx} className="flex items-center justify-between p-4 rounded-xl border border-slate-100 hover:border-slate-200 hover:shadow-sm transition-all bg-white group">
+                            <div className="flex items-center gap-4">
+                              <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center border border-slate-100 group-hover:bg-[#38BDF8]/5 group-hover:border-[#38BDF8]/20 transition-colors">
+                                <FileCode size={24} className="text-slate-400 group-hover:text-[#38BDF8] transition-colors" />
+                              </div>
+                              <div>
+                                <p className="text-[15px] font-bold text-slate-900">v{ver.version}</p>
+                                <p className="text-[12px] font-medium text-slate-500 mt-0.5">{ver.fileSize || 'SDK Package'}</p>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => handleDownloadSoftware(ver, selectedPlatform.name || selectedPlatform.platformName || selectedPlatform.title || 'Platform')}
+                              className="px-5 py-2.5 bg-slate-50 hover:bg-[#38BDF8] hover:text-white text-slate-700 text-[13px] font-bold rounded-xl transition-all flex items-center gap-2"
+                            >
+                              <Download size={16} /> Download
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-16">
+                        <div className="w-16 h-16 rounded-2xl bg-slate-50 flex items-center justify-center mx-auto mb-4 border border-slate-100">
+                          <FileCode size={28} className="text-slate-300" />
+                        </div>
+                        <p className="text-[14px] font-bold text-slate-700">No versions available</p>
+                        <p className="text-[13px] font-medium text-slate-500 mt-1">There are no downloadable files for {selectedPlatform.name || selectedPlatform.platformName || selectedPlatform.title || 'this category'} yet.</p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-6">
+                    <div className="w-16 h-16 rounded-full bg-slate-50 flex items-center justify-center mb-4">
+                      <Layers size={28} className="text-slate-300" />
+                    </div>
+                    <p className="text-[14px] font-bold text-slate-700">Select a category</p>
+                    <p className="text-[13px] font-medium text-slate-500 mt-1">Choose a category from the sidebar to view available SDK versions and files.</p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

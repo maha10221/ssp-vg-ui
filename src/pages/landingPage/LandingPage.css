@@ -1,29 +1,28 @@
 /* LandingPage.css */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
 
 :root {
   --bg-dark: #06132a;
   --bg-darker: #141a29;
-  --bg-light: #f8fafc;
+  --bg-light: var(--ink-50);
   --bg-card: #ffffff;
   --text-main: #ffffff;
   --text-muted: #94a3b8;
-  --text-dark: #0f172a;
+  --text-dark: var(--ink-900);
   --text-dark-muted: #64748b;
   --accent: #c29b46;
   /* primary button color roughly */
   --accent-hover: #e1b352;
   --teal: #14b8a6;
   /* for badge/titles */
-  --border-light: #e2e8f0;
+  --border-light: var(--border);
   --border-dark: #1e293b;
 }
 
 body {
   margin: 0;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   background-color: var(--bg-dark);
 }
@@ -93,7 +92,7 @@ body {
 .logo-subtitle {
   color: var(--text-muted);
   font-size: 10px;
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.5px;
 }
 
@@ -161,7 +160,7 @@ body {
 
 /* ================== HERO SECTION ================== */
 .hero-section {
-  background-color: #0f172a;
+  background-color: var(--ink-900);
   color: #fff;
   padding: 60px 2rem;
   min-height: calc(100vh - 80px);
@@ -189,7 +188,7 @@ body {
   color: var(--teal);
   border-radius: 20px;
   font-size: 11px;
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   letter-spacing: 1px;
   margin-bottom: 24px;
   border: 1px solid rgba(20, 184, 166, 0.2);
@@ -255,7 +254,7 @@ body {
 }
 
 .stat-label {
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-muted);
   letter-spacing: 1px;
@@ -277,7 +276,7 @@ body {
 
 .section-subtitle {
   color: var(--teal);
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 2px;
   margin-bottom: 16px;
@@ -325,7 +324,7 @@ body {
   background: var(--bg-dark);
   color: #fff;
   font-size: 11px;
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   padding: 4px 8px;
   border-radius: 4px;
   letter-spacing: 1px;
@@ -334,7 +333,7 @@ body {
 .service-index {
   color: var(--text-dark-muted);
   font-size: 11px;
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 .card-title {
@@ -370,7 +369,7 @@ body {
 .price-label {
   font-size: 10px;
   color: var(--text-dark-muted);
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.5px;
 }
 
@@ -405,7 +404,7 @@ body {
 
 .model-label {
   color: var(--teal);
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 1px;
   display: block;
@@ -432,7 +431,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-muted);
   text-align: center;
@@ -543,10 +542,10 @@ body {
 
 .estimate-badge {
   margin-left: auto;
-  background: #f1f5f9;
+  background: var(--canvas);
   color: var(--text-dark-muted);
   font-size: 11px;
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   padding: 4px 8px;
   border-radius: 4px;
   display: flex;
@@ -612,7 +611,7 @@ body {
 }
 
 .custom-checkbox:hover input~.checkmark {
-  background-color: #f1f5f9;
+  background-color: var(--canvas);
 }
 
 .custom-checkbox input:checked~.checkmark {
@@ -665,10 +664,10 @@ body {
 }
 
 .badge-sm {
-  background: #f1f5f9;
+  background: var(--canvas);
   color: var(--text-dark-muted);
   font-size: 10px;
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -698,7 +697,7 @@ input[type=range]::-webkit-slider-runnable-track {
   width: 100%;
   height: 6px;
   cursor: pointer;
-  background: #e2e8f0;
+  background: var(--border);
   border-radius: 3px;
 }
 
@@ -739,7 +738,7 @@ input[type=range]::-webkit-slider-thumb {
 
 .summary-title {
   color: var(--teal);
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 1px;
   margin-bottom: 8px;
@@ -795,14 +794,14 @@ input[type=range]::-webkit-slider-thumb {
 
 /* ================== FOOTER ================== */
 .footer {
- background-color: #102138;
+  background-color: #102138;
   padding: 32px 2rem;
   text-align: center;
   border-top: 1px solid var(--border-dark);
 }
 
 .footer-content {
-  font-family: 'Space Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-muted);
   letter-spacing: 1px;
